@@ -197,11 +197,11 @@ public abstract class EDocumentFactory {
 	
 
 	public JSONObject generateApendiceInputData(int invoiceID) {
-//		String sqlSelect = "SELECT (invoiceinfo) as invoiceinfo FROM shw_c_invoice_header_vt i"
-//				+ " WHERE AD_LANGUAGE = 'es_SV' AND C_Invoice_ID=?";
+		//		String sqlSelect = "SELECT (invoiceinfo) as invoiceinfo FROM shw_c_invoice_header_vt i"
+		//		+ " WHERE AD_LANGUAGE = 'es_SV' AND C_Invoice_ID=?";
 		String infoInvoice = DB.getSQLValueStringEx(null, sqlApendice, invoiceID);
 		if (infoInvoice == null || infoInvoice.length()==0)
-			infoInvoice = "";
+			infoInvoice = " ";
 		ArrayList<String> info = new ArrayList<String>();
 		int part = 150;
 		if (infoInvoice.length()<= 150) {
@@ -222,12 +222,13 @@ public abstract class EDocumentFactory {
 			JSONObject jsonApendiceItem = new JSONObject();
 			jsonApendiceItem.put(EDocument.CAMPO, "Info");
 			jsonApendiceItem.put(EDocument.ETIQUETA, "Descripcion");
-			jsonApendiceItem.put(EDocument.VALOR, "0" + i);
+			jsonApendiceItem.put(EDocument.VALOR, info.get(i));
 			jsonTributosArray.put(jsonApendiceItem);
 		}
-		
+
 		jsonApendice.put(CreditoFiscal.APENDICE, jsonTributosArray);
 		return jsonApendice;
+
 	}
 	
 	public String generateSignature (SignatureGenerationAPI signatureAPI) {
