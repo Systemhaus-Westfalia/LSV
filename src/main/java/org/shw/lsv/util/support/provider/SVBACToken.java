@@ -37,6 +37,7 @@ import org.glassfish.jersey.client.HttpUrlConnectorProvider;
 import org.json.JSONObject;
 import org.shw.lsv.util.support.IDeclarationDocument;
 import org.shw.lsv.util.support.IDeclarationProvider;
+import org.shw.lsv.util.support.findex.ElectronicInvoice;
 import org.spin.model.MADAppRegistration;
 
 import com.fasterxml.jackson.annotation.JsonInclude;  

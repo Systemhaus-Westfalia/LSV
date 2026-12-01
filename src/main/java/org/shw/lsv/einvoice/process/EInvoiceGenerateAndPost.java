@@ -28,7 +28,8 @@ import org.compiere.model.Query;
 import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.compiere.util.Trx;
-import org.shw.lsv.util.support.findex.Findex;
+import org.shw.lsv.util.support.IDeclarationDocument;
+import org.shw.lsv.util.support.findex.*;
 import org.spin.model.MADAppRegistration;
 
 /** Generated Process for (EI_CreateInvoice_Electronic)
@@ -66,11 +67,11 @@ public class EInvoiceGenerateAndPost extends EInvoiceGenerateAndPostAbstract imp
 		MADAppRegistration registration = null;
 		Timestamp startdate = null;
 		String errorMessage= "";
-		MClient client = new MClient(getCtx(),getClientId(), get_TrxName());
+		MClient client = new MClient(getCtx(),Env.getAD_Client_ID(getCtx()), get_TrxName());
 
 		startdate = (Timestamp)(client.get_Value("ei_Startdate"));
 		System.out.println("\n" + "******************************************************");
-		System.out.println("Process EInvoiceGenerateAndPost Voided: started with Client '" + client.getName() + "', ID: " + getClientId());
+		System.out.println("Process EInvoiceGenerateAndPost Voided: started with Client '" + client.getName() + "', ID: " + Env.getAD_Client_ID(getCtx()));
 		registration = new Query(getCtx(), MADAppRegistration.Table_Name, "EXISTS(SELECT 1 FROM AD_AppSupport s "
 				+ "WHERE s.AD_AppSupport_ID = AD_AppRegistration.AD_AppSupport_ID "
 				+ "AND s.ApplicationType = ?"
@@ -94,7 +95,7 @@ public class EInvoiceGenerateAndPost extends EInvoiceGenerateAndPostAbstract imp
 	
 		try {
 			int[] invoiceIds = new Query(Env.getCtx(), MInvoice.Table_Name, whereClause, null)
-						.setParameters(getClientId(), startdate)
+						.setParameters(Env.getAD_Client_ID(getCtx()), startdate)
 						.getIDs();
 			final int length = invoiceIds.length;
 			noCompletados = length;
@@ -174,11 +175,11 @@ public class EInvoiceGenerateAndPost extends EInvoiceGenerateAndPostAbstract imp
 		MADAppRegistration registration = null;
 		Timestamp startdate = null;
 		String errorMessage= "";
-		MClient client = new MClient(getCtx(),getClientId(), get_TrxName());
+		MClient client = new MClient(getCtx(),Env.getAD_Client_ID(getCtx()), get_TrxName());
 
 		startdate = (Timestamp)(client.get_Value("ei_Startdate"));
 		System.out.println("\n" + "******************************************************");
-		System.out.println("Process EInvoiceGenerateAndPost: started with Client '" + client.getName() + "', ID: " + getClientId());
+		System.out.println("Process EInvoiceGenerateAndPost: started with Client '" + client.getName() + "', ID: " + Env.getAD_Client_ID(getCtx()));
 		registration = new Query(getCtx(), MADAppRegistration.Table_Name, "EXISTS(SELECT 1 FROM AD_AppSupport s "
 				+ "WHERE s.AD_AppSupport_ID = AD_AppRegistration.AD_AppSupport_ID "
 				+ "AND s.ApplicationType = ?"
@@ -199,10 +200,14 @@ public class EInvoiceGenerateAndPost extends EInvoiceGenerateAndPostAbstract imp
 		findex.setAppRegistrationId(registration.getAD_AppRegistration_ID() );
 
 		String whereClause = IGenerateAndPost.getWhereclause(false);
+		if(getInvoiceId()>0) {if (getInvoiceId()>0)
+			whereClause = whereClause + " AND C_Invoice_ID=" + getInvoiceId();
+			
+			}
 	
 		try {
 			int[] invoiceIds = new Query(Env.getCtx(), MInvoice.Table_Name, whereClause, null)
-						.setParameters(getClientId(), startdate)
+						.setParameters(Env.getAD_Client_ID(getCtx()), startdate)
 						.getIDs();
 			final int length = invoiceIds.length;
 			noCompletados = length;

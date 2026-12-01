@@ -23,6 +23,7 @@ public class EDocument {
 	public static final String EXTENSION 			= "extension";
 	public static final String APENDICE 			= "apendice";
 	public static final String DOCUMENTO 			= "documento";
+	public static final String DETALLEDTE 			= "detalleDTE";
 	public static final String MOTIVO 				= "motivo";
 	public static final String SUJETOEXCLUIDO		= "sujetoExcluido";
 	public static final String ETIQUETA				= "etiqueta";
@@ -42,14 +43,16 @@ public class EDocument {
 	public static final String CODACTIVIDAD 		=  "codActividad";
 	public static final String DESCACTIVIDAD 		=  "descActividad";
 	public static final String NOMBRECOMERCIAL 		=  "nombreComercial";
-	public static final String TIPOESTABLECIMIENTO =  "tipoEstablecimiento";
+	public static final String TIPOESTABLECIMIENTO  =  "tipoEstablecimiento";
 	public static final String TIPOPERSONA 			=  "tipoPersona";
 	public static final String DEPARTAMENTO 		=  "departamento";
 	public static final String MUNICIPIO 			=  "municipio";
+	public static final String DISTRITO 			=  "distrito";
 	public static final String COMPLEMENTO 			=  "complemento";
 	public static final String TELEFONO 			=  "telefono";
 	public static final String CORREO 				=  "correo";
 	public static final String TIPODOCUMENTO 		=  "tipoDocumento";
+	public static final String NOITEM 				= "noItem";
 	public static final String NUMDOCUMENTO 		=  "numDocumento";
 	public static final String NUMITEM 				= "numItem";
 	public static final String TIPOITEM 			= "tipoItem";
@@ -58,9 +61,15 @@ public class EDocument {
 	public static final String CODIGO 				= "codigo";
 	public static final String CODIGOTRIBUTO 		= "codigoTributo";
 	public static final String AMBIENTE 			= "ambiente";
-	public static final String TIPOGENERACION 		=  "tipoGeneracion";
+	public static final String TIPOGENERACION 		= "tipoGeneracion";
 	public static final String COMPRA				= "compra";
+
+	public static final String NOMBENTREGA 		    = "nombEntrega";
+	public static final String DOCUENTREGA 		    = "docuEntrega";
+	public static final String NOMBRECIBE 		    = "nombRecibe";
+	public static final String DOCURECIBE 		    = "docuRecibe";
 	public static final String OBSERVACIONES 		= "observaciones";
+	public static final String PLACAVEHICULO 		= "placaVehiculo";
 
 	public static final String UNIMEDIDA 			= "uniMedida";
 	public static final String DESCRIPCION 			= "descripcion";
@@ -83,6 +92,7 @@ public class EDocument {
 	public static final String PORCENTAJEDESCUENTO 	= "porcentajeDescuento";
 	public static final String SUBTOTAL 			= "subTotal";
 	public static final String IVARETE1 			= "ivaRete1";
+	public static final String IVARETE 			    = "ivaRete";
 	public static final String MONTOTOTALOPERACION 	= "montoTotalOperacion";
 	public static final String TOTALNOGRAVADO 		= "totalNoGravado";
 	public static final String TOTALPAGAR 			= "totalPagar";
@@ -102,8 +112,13 @@ public class EDocument {
 	public static final String PAGOS				= "pagos";
 	public static final String DIRECCION			= "direccion";
 	public static final String IVAPERCI1			= "ivaPerci1";
+	public static final String IVAPERCI				= "ivaPerci";
 	public static final String FLETE				= "flete";
 	public static final String SEGURO				= "seguro";
+	public static final String BIENTITULO			= "bienTitulo";
+	public static final String TOTALNOONEROSAS		= "totalNoOnerosas";
+
+	public static final String FUSION           	= "fusion";
 
 	public static final String VERSION				= "version";	
 	
@@ -113,6 +128,7 @@ public class EDocument {
 	public static final String ERRORMESSAGES 		  = "errorMessages";
 	public static final String MOTIVOCONTIN			  = "motivoContin";
 	public static final String TIPOCONTINGENCIA		  = "tipoContingencia";
+	public static final String MOTIVOCONTINGENCIA	  = "motivoContingencia";
 	public static final String VALOR				  = "valor";
 	public static final String TIPOITEMEXPOR		  = "tipoItemExpor";
 	public static final String CODPAIS				  = "codPais";
@@ -122,6 +138,12 @@ public class EDocument {
 	public static final String NUMPAGOELECTRONICO	  = "numPagoElectronico";
 	public static final String FECANULA				  = "fecAnula";
 	public static final String HORANULA				  = "horAnula";
+	public static final String FTRANSMISION			  = "fTransmision";
+	public static final String HTRANSMISION			  = "hTransmision";
+	public static final String FINICIO				  = "fInicio";
+	public static final String FFIN				      = "fFin";
+	public static final String HINICIO				  = "hInicio";
+	public static final String HFIN				      = "hFin";
 	public static final String NOMESTABLECIMIENTO	  = "nomEstablecimiento";
 	public static final String CODESTABLEMH			  = "codEstableMH";
 	public static final String CODPUNTOVENTAMH		  = "codPuntoVentaMH";
@@ -134,6 +156,7 @@ public class EDocument {
 	public static final String NOMBRERESPONSABLE	  = "nombreResponsable";
 	public static final String TIPDOCRESPONSABLE	  = "tipDocResponsable";
 	public static final String NUMDOCRESPONSABLE	  = "numDocResponsable";
+	public static final String NUMERODOCRESPONSABLE	  = "numeroDocResponsable";
 	public static final String NOMBRESOLICITA		  = "nombreSolicita";
 	public static final String TIPDOCSOLICITA		  = "tipDocSolicita";
 	public static final String NUMDOCSOLICITA		  = "numDocSolicita";
@@ -147,6 +170,13 @@ public class EDocument {
 	public static final String MONTOSUJETOGRAV        = "montoSujetoGrav";
 	public static final String CODIGORETENCIONMH      = "codigoRetencionMH";
 	public static final String IVARETENIDO 			  = "ivaRetenido";
+	public static final String TIPOREGIMEN 			  = "tipoRegimen";
+	public static final String RECINTOFISCAL		  = "recintoFiscal";
+	public static final String REGIMEN				  = "regimen";
+
+
+
+	
 	
 	
 	public static final int		TIPOMODELO_NOCONTIGENCIA			=1;
@@ -155,6 +185,7 @@ public class EDocument {
 	public static final int		TIPOOPERACION_CONTIGENCIA			=2;
 	public static final int		CONDICIONOPERACION_AL_CONTADO		=1;
 	public static final int		CONDICIONOPERACION_A_CREDITO		=2;
+	public static final int		TIPOITEM_ALL						=3;
 	public static final int		TIPOITEM_SERVICIO					=2;
 	
 }

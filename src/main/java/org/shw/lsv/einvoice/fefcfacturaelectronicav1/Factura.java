@@ -30,7 +30,8 @@ public class Factura extends EDocument {
 	static final String ERROR_FACTURA_RECEPTOR                = "Documento: Factura, error en fillReceptor(): ";
 	static final String ERROR_FACTURA_CUERPO_DOCUMENTO        = "Documento: Factura, error en fillCuerpoDocumento(): ";
 	static final String ERROR_FACTURA_RESUMEN				  = "Documento: Factura, error en fillResumen(): ";
-	static final String ERROR_FACTURA_APENDICE            	  = "Documento: Credito Fiscal, error en fillApendice(): ";
+	static final String ERROR_FACTURA_APENDICE            	  = "Documento: Factural, error en fillApendice(): ";
+	static final String ERROR_FACTURA_EXTENSION               = "Documento: Factura, error en fillExtension(): ";
 	
 	IdentificacionFactura identificacion;
 	EmisorFactura emisor;
@@ -53,9 +54,9 @@ public class Factura extends EDocument {
 		this.receptor             	= new ReceptorFactura();
 	    this.cuerpoDocumento      	= new ArrayList<CuerpoDocumentoItemFactura>();
 		this.resumen              	= new ResumenFactura();
+		//this.extension				= new ExtensionFactura();
 		
 		//leer
-		this.extension				= new ExtensionFactura();
 		this.apendice				= new ArrayList<ApendiceItemFactura>();
 		this.documentoRelacionado	= new ArrayList<DocumentoRelacionadoItemFactura>();
 		this.ventaTercero			= new VentaTerceroFactura();
@@ -111,6 +112,8 @@ public class Factura extends EDocument {
 
 		JSONObject identificationJson = factoryInput.getJSONObject(IDENTIFICACION);
 		try {identificacion.setNumeroControl(identificationJson.getString(NUMEROCONTROL));} 		catch (Exception e) {errorMessages.append(ERROR_FACTURA_IDENTIFICACION + e);}
+		try {identificacion.setTipoDte(identificationJson.getString(TIPODTE));} 					catch (Exception e) {errorMessages.append(ERROR_FACTURA_IDENTIFICACION + e);}
+		try {identificacion.setVersion(identificationJson.getInt(VERSION));} 						catch (Exception e) {errorMessages.append(ERROR_FACTURA_IDENTIFICACION + e);}
 		try {identificacion.setCodigoGeneracion(identificationJson.getString(CODIGOGENERACION));} 	catch (Exception e) {errorMessages.append(ERROR_FACTURA_IDENTIFICACION + e);}
 		try {identificacion.setTipoModelo(identificationJson.getInt(TIPOMODELO));} 					catch (Exception e) {errorMessages.append(ERROR_FACTURA_IDENTIFICACION + e);}
 		try {identificacion.setTipoOperacion(identificationJson.getInt(TIPOOPERACION));} 			catch (Exception e) {errorMessages.append(ERROR_FACTURA_IDENTIFICACION + e);}
@@ -153,15 +156,18 @@ public class Factura extends EDocument {
 		try {emisor.setCodActividad(emisorJson.getString(CODACTIVIDAD));} 					catch (Exception e) {errorMessages.append(ERROR_FACTURA_EMISOR + e);}
 		try {emisor.setDescActividad(emisorJson.getString(DESCACTIVIDAD));} 				catch (Exception e) {errorMessages.append(ERROR_FACTURA_EMISOR + e);}
 		try {emisor.setNombreComercial(emisorJson.getString(NOMBRECOMERCIAL));} 			catch (Exception e) {errorMessages.append(ERROR_FACTURA_EMISOR + e);}		
-		try {emisor.setTipoEstablecimiento(emisorJson.getString(TIPOESTABLECIMIENTO));}		catch (Exception e) {errorMessages.append(ERROR_FACTURA_EMISOR + e);}	
 
 		JSONObject jsonDireccion = emisorJson.getJSONObject(DIRECCION);
 		try {emisor.getDireccion().setDepartamento(jsonDireccion.getString(DEPARTAMENTO));}	catch (Exception e) {errorMessages.append(ERROR_FACTURA_EMISOR + e);}
+		try {emisor.getDireccion().setDistrito(jsonDireccion.getString(DISTRITO));}	catch (Exception e) {errorMessages.append(ERROR_FACTURA_EMISOR + e);}
+
 		try {emisor.getDireccion().setMunicipio(jsonDireccion.getString(MUNICIPIO));} 		catch (Exception e) {errorMessages.append(ERROR_FACTURA_EMISOR + e);}
 		try {emisor.getDireccion().setComplemento(jsonDireccion.getString(COMPLEMENTO));} 	catch (Exception e) {errorMessages.append(ERROR_FACTURA_EMISOR + e);}
 
 		try {emisor.setTelefono(emisorJson.getString(TELEFONO));} 							catch (Exception e) {errorMessages.append(ERROR_FACTURA_EMISOR + e);}
 		try {emisor.setCorreo(emisorJson.getString(CORREO));} 								catch (Exception e) {errorMessages.append(ERROR_FACTURA_EMISOR + e);}
+		try {emisor.setCodEstable(emisorJson.isNull(CODESTABLE) ? null : emisorJson.getString(CODESTABLE));} 		catch (Exception e) {errorMessages.append(ERROR_FACTURA_EMISOR + e);}
+		try {emisor.setCodPuntoVenta(emisorJson.isNull(CODPUNTOVENTA) ? null : emisorJson.getString(CODPUNTOVENTA));} 	catch (Exception e) {errorMessages.append(ERROR_FACTURA_EMISOR + e);}
 
 		System.out.println("End Factura.fillEmisor()");
 		return errorMessages;
@@ -208,6 +214,11 @@ public class Factura extends EDocument {
 				if (jsonDireccion.getString(DEPARTAMENTO).length()>0)
 					receptor.getDireccion().setDepartamento(jsonDireccion.getString(DEPARTAMENTO));
 				}																				catch (Exception e) {errorMessages.append(ERROR_FACTURA_RECEPTOR + e);}
+			try {
+				if (jsonDireccion.getString(DISTRITO).length()>0)
+					receptor.getDireccion().setDistrito(jsonDireccion.getString(DISTRITO));
+				}																				catch (Exception e) {errorMessages.append(ERROR_FACTURA_RECEPTOR + e);}
+			
 			try {if (jsonDireccion.getString(MUNICIPIO).length()>0)
 				receptor.getDireccion().setMunicipio(jsonDireccion.getString(MUNICIPIO));} 		catch (Exception e) {errorMessages.append(ERROR_FACTURA_RECEPTOR + e);}
 			try {receptor.getDireccion().setComplemento(jsonDireccion.getString(COMPLEMENTO));} catch (Exception e) {errorMessages.append(ERROR_FACTURA_RECEPTOR + e);}
@@ -216,7 +227,10 @@ public class Factura extends EDocument {
 			receptor.setTelefono(null);
 		else
 			receptor.setTelefono(receptorJson.getString(TELEFONO));} 							catch (Exception e) {errorMessages.append(ERROR_FACTURA_RECEPTOR + e);}
-		try {receptor.setCorreo(receptorJson.getString(CORREO));} 								catch (Exception e) {errorMessages.append(ERROR_FACTURA_RECEPTOR + e);}
+		try {{if (receptorJson.getString(CORREO).equals(""))
+			receptor.setCorreo(null);
+		else
+			receptor.setCorreo(receptorJson.getString(CORREO));} 	} 								catch (Exception e) {errorMessages.append(ERROR_FACTURA_RECEPTOR + e);}
 
 		System.out.println("End Factura.fillReceptor()"); 
 		return errorMessages;
@@ -300,7 +314,8 @@ public class Factura extends EDocument {
 		try {resumen.setDescuGravada(resumenJson.getBigDecimal(DESCUGRAVADA));} 				catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
 		try {resumen.setPorcentajeDescuento(resumenJson.getBigDecimal(PORCENTAJEDESCUENTO));} 	catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
 		try {resumen.setSubTotal(resumenJson.getBigDecimal(SUBTOTAL));} 						catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
-		try {resumen.setIvaRete1(resumenJson.getBigDecimal(IVARETE1));} 						catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
+		//try {resumen.setIvaRete1(resumenJson.getBigDecimal(IVARETE1));} 						catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
+		try {resumen.setIvaRete(resumenJson.getBigDecimal(IVARETE));} 							catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
 		try {resumen.setMontoTotalOperacion(resumenJson.getBigDecimal(MONTOTOTALOPERACION));} 	catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
 		try {resumen.setTotalNoGravado(resumenJson.getBigDecimal(TOTALNOGRAVADO));} 			catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
 		try {resumen.setTotalPagar(resumenJson.getBigDecimal(TOTALPAGAR));} 					catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
@@ -308,34 +323,41 @@ public class Factura extends EDocument {
 		try {resumen.setSaldoFavor(resumenJson.getBigDecimal(SALDOFAVOR));} 					catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
 		try {resumen.setCondicionOperacion(resumenJson.getInt(CONDICIONOPERACION));} 			catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
 		try {resumen.setTotalDescu(resumenJson.getBigDecimal(TOTALDESCU));} 					catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
-		try {resumen.setReteRenta(resumenJson.getBigDecimal(RETERENTA));} 						catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
+		//try {resumen.setReteRenta(resumenJson.getBigDecimal(RETERENTA));} 						catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
 		try {resumen.setTotalIva(resumenJson.getBigDecimal(TOTALIVA));} 						catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
+		try {resumen.setObservaciones(resumenJson.getString(OBSERVACIONES));} 						catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
 
-		JSONArray pagosItemsJson = resumenJson.getJSONArray(PAGOS);
-		JSONObject pagosItemJson = pagosItemsJson.getJSONObject(0);
-		
-
-		PagosItem newPagosItem = new PagosItem();
-		try {newPagosItem.setCodigo(pagosItemJson.getString(CODIGO));} 				catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
-		try {newPagosItem.setMontoPago(pagosItemJson.getBigDecimal(MONTOPAGO));}	catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
-		try {newPagosItem.setReferencia(pagosItemJson.getString(REFERENCIA));} 		catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
-		try {newPagosItem.setPlazo(pagosItemJson.getString(PLAZO));} 				catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
-		try {newPagosItem.setPeriodo(pagosItemJson.getInt(PERIODO));} 				catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
-
-		resumen.getPagos().add(newPagosItem);
-
-		JSONArray tributosArrayJson = resumenJson.getJSONArray(TRIBUTOS);
-		if (tributosArrayJson.length() >0) {		
-			for (int i=0; i< tributosArrayJson.length(); i++) { 
-				JSONObject tributosItemJson = tributosArrayJson.getJSONObject(i);
-				TributosItemFactura tributosItemFactura = new TributosItemFactura();
-				try {tributosItemFactura.setCodigo(tributosItemJson.getString(CODIGO));} 			catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
-				try {tributosItemFactura.setDescripcion(tributosItemJson.getString(DESCRIPCION));}	catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
-				try {tributosItemFactura.setValor(tributosItemJson.getBigDecimal(VALOR));} 			catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
-
-				resumen.getTributos().add(tributosItemFactura);		
+		if (!resumenJson.isNull(TRIBUTOS)) {
+			JSONArray tributosArrayJson = resumenJson.getJSONArray(TRIBUTOS);
+			for (int i = 0; i < tributosArrayJson.length(); i++) {
+				JSONObject tributoItemJson = tributosArrayJson.getJSONObject(i);
+				TributosItemFactura tributosItem = new TributosItemFactura();
+				try {tributosItem.setCodigo(tributoItemJson.getString(CODIGO));}			catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
+				try {tributosItem.setDescripcion(tributoItemJson.getString(DESCRIPCION));}	catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
+				try {tributosItem.setValor(tributoItemJson.getBigDecimal(VALOR));}			catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
+				resumen.getTributos().add(tributosItem);
 			}
 		}
+
+		try {resumen.setNumPagoElectronico(resumenJson.isNull(NUMPAGOELECTRONICO) ? null : resumenJson.getString(NUMPAGOELECTRONICO));} catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
+
+		if (!resumenJson.isNull(PAGOS)) {
+			JSONArray pagosItemsJson = resumenJson.getJSONArray(PAGOS);
+			for (int i = 0; i < pagosItemsJson.length(); i++) {
+				JSONObject pagosItemJson = pagosItemsJson.getJSONObject(i);
+				PagosItem newPagosItem = new PagosItem();
+				try {newPagosItem.setCodigo(pagosItemJson.getString(CODIGO));}				catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
+				try {newPagosItem.setMontoPago(pagosItemJson.getBigDecimal(MONTOPAGO));}	catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
+				try {newPagosItem.setReferencia(pagosItemJson.getString(REFERENCIA));}		catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
+				try {newPagosItem.setPlazo(pagosItemJson.getString(PLAZO));}				catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
+				try {newPagosItem.setPeriodo(pagosItemJson.getInt(PERIODO));}				catch (Exception e) {errorMessages.append(ERROR_FACTURA_RESUMEN + e);}
+				resumen.getPagos().add(newPagosItem);
+			}
+		}
+
+
+
+		
 
 		System.out.println("End Factura.fillResumen()"); 
 		return errorMessages;
@@ -344,13 +366,6 @@ public class Factura extends EDocument {
 
 	
 	
-	public ExtensionFactura getExtension() {
-		return extension;
-	}
-
-	public void setExtension(ExtensionFactura extension) {
-		this.extension = extension;
-	}
 
 
 

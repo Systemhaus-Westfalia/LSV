@@ -30,7 +30,6 @@ import org.adempiere.core.domains.models.I_C_Invoice;
 import org.adempiere.exceptions.AdempiereException;
 import org.compiere.model.MBankAccount;
 import org.compiere.model.MClient;
-import org.compiere.model.MInvoice;
 import org.compiere.model.PO;
 import org.compiere.process.ProcessInfo;
 import org.compiere.util.Env;
@@ -42,7 +41,6 @@ import org.shw.lsv.ebanking.bac.sv.camt052.request.CAMT052Request;
 import org.shw.lsv.ebanking.bac.sv.camt052.response.CAMT052Response;
 import org.shw.lsv.ebanking.bac.sv.camt052.response.CAMT052ResponseDocument;
 import org.shw.lsv.ebanking.bac.sv.camt052.response.CAMT052ResponseEnvelope;
-import org.shw.lsv.ebanking.bac.sv.camt052.response.CAMT052ResponseFile;
 import org.shw.lsv.ebanking.bac.sv.handling.JsonProcessor;
 import org.shw.lsv.ebanking.bac.sv.handling.JsonValidationException;
 import org.shw.lsv.ebanking.bac.sv.handling.JsonValidationExceptionCollector;
@@ -54,6 +52,7 @@ import org.shw.lsv.ebanking.bac.sv.process.SVBACGetToken;
 import org.shw.lsv.ebanking.bac.sv.util.RequestParamsFactory;
 import org.shw.lsv.util.support.IDeclarationDocument;
 import org.shw.lsv.util.support.IDeclarationProvider;
+import org.shw.lsv.util.support.findex.ElectronicInvoice;
 import org.spin.model.MADAppRegistration;
 
 import com.fasterxml.jackson.annotation.JsonInclude;  
@@ -352,7 +351,7 @@ public class SVBACBalance implements IDeclarationProvider {
 			return null;
 		}
 		if(entity.get_TableName().equals(I_C_Invoice.Table_Name)) {
-			return new ElectronicInvoice((MInvoice) entity);
+			return new ElectronicInvoice(entity);
 		}
 		return null;
 	}

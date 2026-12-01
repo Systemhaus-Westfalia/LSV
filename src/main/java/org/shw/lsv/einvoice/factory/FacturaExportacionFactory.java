@@ -1,26 +1,34 @@
 package org.shw.lsv.einvoice.factory;
 
 import java.math.BigDecimal;
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
 import java.util.List;
 import java.util.Properties;
 
+import org.adempiere.core.domains.models.X_C_UOM;
+import org.adempiere.core.domains.models.X_E_DocType;
+import org.adempiere.core.domains.models.X_E_FiscalUnit;
+import org.adempiere.core.domains.models.X_E_Rule;
+import org.adempiere.core.domains.models.X_E_TipoRegimen;
 import org.apache.commons.lang3.StringUtils;
 import org.compiere.model.MBPartner;
 import org.compiere.model.MBPartnerLocation;
+import org.compiere.model.MCity;
 import org.compiere.model.MClient;
+import org.compiere.model.MCountry;
+import org.compiere.model.MDocType;
 import org.compiere.model.MInvoice;
 import org.compiere.model.MInvoiceLine;
 import org.compiere.model.MInvoiceTax;
 import org.compiere.model.MOrgInfo;
+import org.compiere.model.MPaymentTerm;
 import org.compiere.model.MTax;
 import org.compiere.model.Query;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
+import org.compiere.util.TimeUtil;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.shw.lsv.einvoice.fefcfacturaelectronicav1.Factura;
 import org.shw.lsv.einvoice.fefexfacturaexportacionv1.ApendiceItemFacturaExportacion;
 import org.shw.lsv.einvoice.fefexfacturaexportacionv1.CuerpoDocumentoItemFacturaExportacion;
 import org.shw.lsv.einvoice.fefexfacturaexportacionv1.EmisorFacturaExportacion;
@@ -204,23 +212,44 @@ public class FacturaExportacionFactory extends EDocumentFactory {
 	
 	private JSONObject generateIdentificationInputData() {
 		System.out.println("Start collecting JSON data for Identificacion");
-
-
+		
 		String numeroControl = createNumeroControl(invoice, client);
 		String codigoGeneracion = createCodigoGeneracion(invoice);
-		DateFormat timeFormat = new SimpleDateFormat("HH:mm:ss");
-		Calendar cal = Calendar.getInstance();
-		String horEmi = timeFormat.format(cal.getTime());
+		String horEmi = gethorEmi();
 		JSONObject jsonObjectIdentificacion = new JSONObject();
 		jsonObjectIdentificacion.put(FacturaExportacion.NUMEROCONTROL, numeroControl);
-		
+
+		Boolean isContigencia = false;
+		int daysContingencia = getContingenciaDays(invoice.getAD_Client_ID());
+		if (TimeUtil.getDaysBetween(invoice.getDateAcct(), TimeUtil.getDay(0))>daysContingencia) {
+			isContigencia = true;
+		}
+
+		int tipoModelo = isContigencia?FacturaExportacion.TIPOMODELO_CONTIGENCIA:FacturaExportacion.TIPOMODELO_NOCONTIGENCIA;
+		int tipoOperacion = isContigencia?FacturaExportacion.TIPOOPERACION_CONTIGENCIA:FacturaExportacion.TIPOOPERACION_NOCONTIGENCIA;
 		jsonObjectIdentificacion.put(FacturaExportacion.CODIGOGENERACION, codigoGeneracion);
-		jsonObjectIdentificacion.put(FacturaExportacion.TIPOMODELO, 1);
-		jsonObjectIdentificacion.put(FacturaExportacion.TIPOOPERACION, 1);
+		X_E_DocType e_DocType =   docType_getE_DocType((MDocType)invoice.getC_DocType()) ;
+		String version = e_DocType.get_ValueAsString("E_Version");
+		jsonObjectIdentificacion.put(FacturaExportacion.VERSION, Integer.parseInt(version));
+		jsonObjectIdentificacion.put(FacturaExportacion.TIPODTE,docType_getE_DocType((MDocType)invoice.getC_DocType()).getValue());
+		jsonObjectIdentificacion.put(FacturaExportacion.TIPOMODELO, tipoModelo);
+		jsonObjectIdentificacion.put(FacturaExportacion.TIPOOPERACION, tipoOperacion);
 		jsonObjectIdentificacion.put(FacturaExportacion.FECEMI, invoice.getDateAcct().toString().substring(0, 10));
 		jsonObjectIdentificacion.put(FacturaExportacion.HOREMI,horEmi);
 		jsonObjectIdentificacion.put(FacturaExportacion.TIPOMONEDA, "USD");
-		jsonObjectIdentificacion.put(FacturaExportacion.AMBIENTE, client.getE_Enviroment().getValue());
+		jsonObjectIdentificacion.put(FacturaExportacion.AMBIENTE,  client_getE_Enviroment(client).getValue());
+
+		
+		if (isContigencia) {
+			jsonObjectIdentificacion.put(FacturaExportacion.MOTIVOCONTIN, "Contigencia por fecha de factura");
+			jsonObjectIdentificacion.put(FacturaExportacion.TIPOCONTINGENCIA, 5);
+		}
+		else
+		{
+			
+			jsonObjectIdentificacion.put(FacturaExportacion.MOTIVOCONTIN, "");
+			jsonObjectIdentificacion.put(FacturaExportacion.TIPOCONTINGENCIA, "");
+		}
 
 		System.out.println("Finish collecting JSON data for Identificacion");
 		return jsonObjectIdentificacion;
@@ -234,20 +263,49 @@ public class FacturaExportacionFactory extends EDocumentFactory {
 		jsonObjectEmisor.put(FacturaExportacion.NIT, orgInfo.getTaxID().replace("-", ""));
 		jsonObjectEmisor.put(FacturaExportacion.NRC, StringUtils.leftPad(orgInfo.getDUNS().trim().replace("-", ""), 7));
 		jsonObjectEmisor.put(FacturaExportacion.NOMBRE, client.getDescription());
-		jsonObjectEmisor.put(FacturaExportacion.CODACTIVIDAD, client.getE_Activity().getValue());
-		jsonObjectEmisor.put(FacturaExportacion.DESCACTIVIDAD, client.getE_Activity().getName());
+		jsonObjectEmisor.put(FacturaExportacion.CODACTIVIDAD, client_getE_Activity(client).getValue());
+		jsonObjectEmisor.put(FacturaExportacion.DESCACTIVIDAD, client_getE_Activity(client).getName());
 		jsonObjectEmisor.put(FacturaExportacion.NOMBRECOMERCIAL, client.getName());
-		jsonObjectEmisor.put(FacturaExportacion.TIPOESTABLECIMIENTO, client.getE_PlantType().getValue());
+		jsonObjectEmisor.put(FacturaExportacion.TIPOESTABLECIMIENTO,  client_getE_PlantType(client).getValue());
+
 
 		JSONObject jsonDireccion = new JSONObject();
-		jsonDireccion.put(FacturaExportacion.DEPARTAMENTO, orgInfo.getC_Location().getC_City().getC_Region().getValue());
-		jsonDireccion.put(FacturaExportacion.MUNICIPIO, orgInfo.getC_Location().getC_City().getValue());
-		jsonDireccion.put(FacturaExportacion.COMPLEMENTO, orgInfo.getC_Location().getAddress1());
-		jsonObjectEmisor.put(FacturaExportacion.DIRECCION, jsonDireccion);
-		
+		jsonDireccion.put(Factura.DEPARTAMENTO,  city_getRegionValue((MCity)orgInfo.getC_Location().getC_City()));
+		jsonDireccion.put(Factura.DISTRITO,     city_getValue((MCity)orgInfo.getC_Location().getC_City()));
+		jsonDireccion.put(Factura.MUNICIPIO,     city_getMunicipioValue((MCity)orgInfo.getC_Location().getC_City()));
+		jsonDireccion.put(Factura.COMPLEMENTO, orgInfo.getC_Location().getAddress1());
+		jsonObjectEmisor.put(Factura.DIRECCION, jsonDireccion);
 		jsonObjectEmisor.put(FacturaExportacion.TELEFONO, client.get_ValueAsString("phone"));
-		jsonObjectEmisor.put(FacturaExportacion.CORREO, client.getEMail());
-		jsonObjectEmisor.put(FacturaExportacion.TIPOITEMEXPOR, 2);
+		jsonObjectEmisor.put(FacturaExportacion.CORREO,   client_getEmail(client));
+
+		boolean hasBienes = false, hasServicios = false;
+		for (MInvoiceLine line : invoice.getLines()) {
+			int ptype = invoiceLineProductType(line.getM_Product_ID());
+			if (ptype == 1) hasBienes = true; else hasServicios = true;
+		}
+		int tipoItemExpor = (hasBienes && hasServicios) ? 3 : hasBienes ? 1 : 2;
+		jsonObjectEmisor.put(FacturaExportacion.TIPOITEMEXPOR, tipoItemExpor);
+
+		if (tipoItemExpor != 2) {
+			// Bienes or Ambos: recintoFiscal, tipoRegimen, regimen required from orgInfo
+			int fiscalUnitId = orgInfo.get_ValueAsInt("E_FiscalUnit_ID");
+			jsonObjectEmisor.put(FacturaExportacion.RECINTOFISCAL, fiscalUnitId > 0
+					? new X_E_FiscalUnit(contextProperties, fiscalUnitId, trxName).getValue()
+					: JSONObject.NULL);
+			int tipoRegimenId = orgInfo.get_ValueAsInt("E_TipoRegimen_ID");
+			jsonObjectEmisor.put(FacturaExportacion.TIPOREGIMEN, tipoRegimenId > 0
+					? new X_E_TipoRegimen(contextProperties, tipoRegimenId, trxName).getValue()
+					: "");
+			int ruleId = orgInfo.get_ValueAsInt("E_Rule_ID");
+			jsonObjectEmisor.put(FacturaExportacion.REGIMEN, ruleId > 0
+					? new X_E_Rule(contextProperties, ruleId, trxName).getValue()
+					: JSONObject.NULL);
+		} else {
+			// Servicios: recintoFiscal, tipoRegimen and regimen must all be null
+			jsonObjectEmisor.put(FacturaExportacion.RECINTOFISCAL, JSONObject.NULL);
+			jsonObjectEmisor.put(FacturaExportacion.TIPOREGIMEN, "");
+			jsonObjectEmisor.put(FacturaExportacion.REGIMEN, JSONObject.NULL);
+		}
 
 		System.out.println("Finish collecting JSON data for Emisor");
 		return jsonObjectEmisor;
@@ -258,7 +316,7 @@ public class FacturaExportacionFactory extends EDocumentFactory {
 		System.out.println("Start collecting JSON data for Receptor");
 
 		MBPartner partner = (MBPartner)invoice.getC_BPartner();
-		if (partner.getE_Activity_ID()<=0 || partner.getE_Recipient_Identification_ID() <= 0) {
+		if (bPartner_getE_Activity(partner).getE_Activity_ID()    <=0 || bPartner_getE_Recipient_Identification(partner).getE_Recipient_Identification_ID() <= 0) {
 			String errorMessage = "Socio de Negocio " + partner.getName() + ": Falta configuracion para Facturacion Electronica"; 
 			facturaExportacion.errorMessages.append(errorMessage);
 			System.out.println(errorMessage);
@@ -267,8 +325,8 @@ public class FacturaExportacionFactory extends EDocumentFactory {
 
 		JSONObject jsonObjectReceptor = new JSONObject();
 
-		jsonObjectReceptor.put(FacturaExportacion.TIPODOCUMENTO, partner.getE_Recipient_Identification().getValue());
-		if (partner.getE_Recipient_Identification().getValue().equals("36"))
+		jsonObjectReceptor.put(FacturaExportacion.TIPODOCUMENTO, bPartner_getE_Recipient_Identification(partner).getValue());
+		if (bPartner_getE_Recipient_Identification(partner).getValue().equals("36"))
 		{
 			if (partner.getTaxID() == null) {
 				String errorMessage = "Socio de Negocio " + partner.getName() + ": Falta NIT"; 
@@ -292,11 +350,11 @@ public class FacturaExportacionFactory extends EDocumentFactory {
 
 		jsonObjectReceptor.put(FacturaExportacion.NOMBRE, partner.getName());
 		jsonObjectReceptor.put(FacturaExportacion.NOMBRECOMERCIAL, partner.getName());
-		jsonObjectReceptor.put(FacturaExportacion.TIPOPERSONA, Integer.valueOf(partner.getE_BPType().getValue()));
+		jsonObjectReceptor.put(FacturaExportacion.TIPOPERSONA, Integer.valueOf(bPartner_getE_BPType(partner).getValue()));
 		
 
-		if (partner.getE_Activity_ID()>0) {
-			jsonObjectReceptor.put(FacturaExportacion.DESCACTIVIDAD, partner.getE_Activity().getName());
+		if (bPartner_getE_Activity(partner).getE_Activity_ID()>0) {
+			jsonObjectReceptor.put(FacturaExportacion.DESCACTIVIDAD, bPartner_getE_Activity(partner).getName());
 		} else  {
 			jsonObjectReceptor.put(FacturaExportacion.DESCACTIVIDAD, "");
 		}
@@ -307,7 +365,7 @@ public class FacturaExportacionFactory extends EDocumentFactory {
 				String address = partnerLocation.getC_Location().getAddress2() == null?partnerLocation.getC_Location().getAddress1():
 					partnerLocation.getC_Location().getAddress1() + " " + partnerLocation.getC_Location().getAddress2();
 				complemento = (address);
-				jsonObjectReceptor.put(FacturaExportacion.CODPAIS, partnerLocation.getC_Location().getC_Country().getValue());
+				jsonObjectReceptor.put(FacturaExportacion.CODPAIS, country_getValue((MCountry)partnerLocation.getC_Location().getC_Country()));
 				jsonObjectReceptor.put(FacturaExportacion.NOMBREPAIS,  partnerLocation.getC_Location().getC_Country().getName());
 				jsonObjectReceptor.put(FacturaExportacion.COMPLEMENTO, complemento);
 				break;
@@ -325,37 +383,48 @@ public class FacturaExportacionFactory extends EDocumentFactory {
 	private JSONObject generateResumenInputData() {
 		System.out.println("Start collecting JSON data for Resumen");
 		BigDecimal totalGravada = Env.ZERO;	
-		BigDecimal montotributos	= Env.ZERO;
 		String totalLetras=Msg.getAmtInWords(client.getLanguage(), invoice.getGrandTotal().setScale(2).toString());
 
+		JSONArray jsonTributosArray = new JSONArray();
 		List<MInvoiceTax> invoiceTaxes = new Query(contextProperties , MInvoiceTax.Table_Name , "C_Invoice_ID=?" , trxName)
 				.setParameters(invoice.getC_Invoice_ID())
 				.list();
 		BigDecimal totalNoGravada = Env.ZERO;
-		BigDecimal totalNoSuj = Env.ZERO;
+		BigDecimal totalNoOnerosas = Env.ZERO;
 		for (MInvoiceTax invoiceTax:invoiceTaxes) {
-			
-				//totalGravada = invoiceTax.getTaxBaseAmt();
-				//break;
-					
-				if (invoiceTax.getC_Tax().getTaxIndicator().equals(TAXINDICATOR_NSUJ)) {
-					if (invoiceTax.getC_Tax().getC_TaxCategory().getCommodityCode() != null &&
-							invoiceTax.getC_Tax().getC_TaxCategory().getCommodityCode().equals(CHARGETYPE_CTAJ))
-						totalNoGravada = invoiceTax.getTaxBaseAmt();	
-					else {					
-						totalGravada = totalGravada.add(invoiceTax.getTaxBaseAmt());
-					}
-				}
-				else if (invoiceTax.getC_Tax().getTaxIndicator().equals(TAXINDICATOR_EXT)) {
+
+			//totalGravada = invoiceTax.getTaxBaseAmt();
+			//break;
+
+			JSONObject jsonTributoItem = new JSONObject();		
+			if (invoiceTax.getC_Tax().getTaxIndicator().equals(TAXINDICATOR_NSUJ)) {
+				if (invoiceTax.getC_Tax().getC_TaxCategory().getCommodityCode() != null &&
+						invoiceTax.getC_Tax().getC_TaxCategory().getCommodityCode().equals(CHARGETYPE_CTAJ))
+					totalNoGravada = invoiceTax.getTaxBaseAmt();	
+				else {					
 					totalGravada = totalGravada.add(invoiceTax.getTaxBaseAmt());
-				}
-				else if (invoiceTax.getC_Tax().getTaxIndicator().equals(TAXINDICATOR_IVA)) {
-					totalGravada = totalGravada.add(invoiceTax.getTaxBaseAmt());
-					montotributos = montotributos.add(invoiceTax.getTaxAmt());
 				}
 			}
+			else if (invoiceTax.getC_Tax().getTaxIndicator().equals(TAXINDICATOR_EXT)) {
+				totalGravada = totalGravada.add(invoiceTax.getTaxBaseAmt());
+			}
+			else if (invoiceTax.getC_Tax().getTaxIndicator().equals(TAXINDICATOR_IVA)) {
+				totalGravada = totalGravada.add(invoiceTax.getTaxBaseAmt());
+				jsonTributoItem.put(FacturaExportacion.CODIGO, tax_getE_Duties((MTax)invoiceTax.getC_Tax()).getValue());
+				jsonTributoItem.put(FacturaExportacion.DESCRIPCION, tax_getE_Duties((MTax)invoiceTax.getC_Tax()).getName());
+				jsonTributoItem.put(FacturaExportacion.VALOR, invoiceTax.getTaxAmt());
+				jsonTributosArray.put(jsonTributoItem); 
+			}
+		}
+
+		for (MInvoiceLine invoiceLine: invoice.getLines()) {
+			if (invoiceLine.getPriceActual().compareTo(Env.ZERO) == 0)
+				totalNoOnerosas = totalNoOnerosas.add(invoiceLine.getPriceLimit());
+		}
 				
 		JSONObject jsonObjectResumen = new JSONObject();
+
+		jsonObjectResumen.put(FacturaExportacion.TRIBUTOS, jsonTributosArray);
 		jsonObjectResumen.put(FacturaExportacion.TOTALGRAVADA, totalGravada);
 		jsonObjectResumen.put(FacturaExportacion.PORCENTAJEDESCUENTO, Env.ZERO);
 		jsonObjectResumen.put(FacturaExportacion.TOTALNOGRAVADO, totalNoGravada);
@@ -363,10 +432,13 @@ public class FacturaExportacionFactory extends EDocumentFactory {
 		jsonObjectResumen.put(FacturaExportacion.TOTALLETRAS, totalLetras);
 		jsonObjectResumen.put(FacturaExportacion.CONDICIONOPERACION, FacturaExportacion.CONDICIONOPERACION_A_CREDITO);
 		jsonObjectResumen.put(FacturaExportacion.TOTALDESCU, Env.ZERO);
-		jsonObjectResumen.put(FacturaExportacion.DESCUENTO, Env.ZERO);
+		//jsonObjectResumen.put(FacturaExportacion.DESCUENTO, Env.ZERO);
+		jsonObjectResumen.put(FacturaExportacion.DESCUGRAVADA, Env.ZERO);
 		jsonObjectResumen.put(FacturaExportacion.MONTOTOTALOPERACION, totalGravada);
+		jsonObjectResumen.put(FacturaExportacion.SALDOFAVOR, Env.ZERO);
 		jsonObjectResumen.put(FacturaExportacion.SEGURO, Env.ZERO);
 		jsonObjectResumen.put(FacturaExportacion.FLETE, Env.ZERO);
+		jsonObjectResumen.put(FacturaExportacion.TOTALNOONEROSAS, totalNoOnerosas);
 		
 		
 
@@ -376,7 +448,7 @@ public class FacturaExportacionFactory extends EDocumentFactory {
 			jsonPago.put(FacturaExportacion.CODIGO, "05");
 			jsonPago.put(FacturaExportacion.MONTOPAGO, invoice.getGrandTotal());
 			jsonPago.put(FacturaExportacion.REFERENCIA, "Transferencia_ Deposito Bancario");
-			jsonPago.put(FacturaExportacion.PLAZO, invoice.getC_PaymentTerm().getE_TimeSpan().getValue());
+			jsonPago.put(FacturaExportacion.PLAZO,  paymentterm_getE_TimeSpan((MPaymentTerm)invoice.getC_PaymentTerm()).getValue());
 			jsonPago.put(FacturaExportacion.PERIODO, invoice.getC_PaymentTerm().getNetDays());
 		jsonArrayPagos.put(jsonPago);
 
@@ -394,11 +466,11 @@ public class FacturaExportacionFactory extends EDocumentFactory {
 		int i=0;
 		for (MInvoiceLine invoiceLine:invoice.getLines()) { 
 			System.out.println("Collect JSON data for Cuerpo Documento. Document: " + invoice.getDocumentNo() + ", Line: " + invoiceLine.getLine() );
+
 			i++;
 			BigDecimal ventaGravada = Env.ZERO;
 			BigDecimal ventaNoGravada = Env.ZERO;
 			BigDecimal precioUnitario = Env.ZERO;
-			MTax tax = null;
 			boolean isVentanoGravada = (invoiceLine.getC_Tax().getTaxIndicator().equals(TAXINDICATOR_NSUJ) && 
 					invoiceLine.getC_Charge_ID() > 0 
 					&& invoiceLine.getC_Charge().getC_ChargeType().getValue().equals(CHARGETYPE_CTAJ))?true:false;
@@ -415,14 +487,17 @@ public class FacturaExportacionFactory extends EDocumentFactory {
 			else if (invoiceLine.getC_Tax().getTaxIndicator().equals(TAXINDICATOR_IVA) ) {
 				ventaGravada = invoiceLine.getLineNetAmt(); 
 			}
-			precioUnitario = isVentanoGravada? Env.ZERO:invoiceLine.getPriceActual();
+			precioUnitario = isVentanoGravada? Env.ZERO:invoiceLine.getPriceEntered();
 			
 			JSONObject jsonCuerpoDocumentoItem = new JSONObject();
-                
+
 			jsonCuerpoDocumentoItem.put(FacturaExportacion.NUMITEM, i);
-			jsonCuerpoDocumentoItem.put(FacturaExportacion.CANTIDAD, invoiceLine.getQtyInvoiced());
-			jsonCuerpoDocumentoItem.put(FacturaExportacion.CODIGO, invoiceLine.getM_Product_ID()>0? invoiceLine.getProduct().getValue(): invoiceLine.getC_Charge().getName());
-			
+			jsonCuerpoDocumentoItem.put(FacturaExportacion.CODTRIBUTO, "");
+			jsonCuerpoDocumentoItem.put(FacturaExportacion.NUMDOCUMENTO, "");
+			jsonCuerpoDocumentoItem.put(FacturaExportacion.TIPOITEM, invoiceLineProductType(invoiceLine.getM_Product_ID()));
+			jsonCuerpoDocumentoItem.put(FacturaExportacion.CANTIDAD, invoiceLine.getQtyEntered());
+			jsonCuerpoDocumentoItem.put(FacturaExportacion.CODIGO, invoiceLine.getM_Product_ID()>0? 
+					invoiceLine.getProduct().getValue(): invoiceLine.getC_Charge().getC_ChargeType().getValue());
 			JSONArray jsonTributosArray = new JSONArray();
 
 			String name = "";
@@ -437,18 +512,16 @@ public class FacturaExportacionFactory extends EDocumentFactory {
 				description = name;
 			if (description.length()>999)
 				description = description.substring(0, 998);
-			Boolean createTribute = invoiceLine.getC_Charge_ID() > 0 
-			&& invoiceLine.getC_Charge().getC_ChargeType().getValue().equals(CHARGETYPE_CTAJ)?false:true;
-			if (createTribute) {
+			if (!isVentanoGravada) {
+
 				jsonTributosArray.put("C3");
-				jsonCuerpoDocumentoItem. put( FacturaExportacion.TRIBUTOS, jsonTributosArray); //tributosItems.add("20");
+				
 			}
-			else
-			{
-				jsonCuerpoDocumentoItem. put( FacturaExportacion.TRIBUTOS, jsonTributosArray); //tributosItems.add("20");
-			}
-			
-			jsonCuerpoDocumentoItem.put(FacturaExportacion.UNIMEDIDA, 99);
+			jsonCuerpoDocumentoItem. put( FacturaExportacion.TRIBUTOS, jsonTributosArray); //tributosItems.add("20");
+
+			X_C_UOM uom = (X_C_UOM)invoiceLine.getC_UOM();
+			int uomValue = isVentanoGravada?  99: uom_getValue(uom);
+			jsonCuerpoDocumentoItem.put(FacturaExportacion.UNIMEDIDA, uomValue);
 			jsonCuerpoDocumentoItem.put(FacturaExportacion.DESCRIPCION, description);
 			jsonCuerpoDocumentoItem.put(FacturaExportacion.PRECIOUNI, precioUnitario);
 			jsonCuerpoDocumentoItem.put(FacturaExportacion.MONTODESCU, Env.ZERO);
@@ -479,7 +552,10 @@ public class FacturaExportacionFactory extends EDocumentFactory {
 				replace(":[],", ":null,").
         		replace("\"periodo\":0,\"plazo\":\"01\"", "\"periodo\":null,\"plazo\":null").
         		replace("\"descActividad\":\"\"", "\"descActividad\":null").
+        		replace("\"tipoRegimen\":\"\"", "\"tipoRegimen\":null").
+        		replace("\"codTributo\":\"\"", "\"codTributo\":null").
         		replace("\"codActividad\":\"\"", "\"codActividad\":null").
+        		replace("\"numeroDocumento\":\"\"", "\"numeroDocumento\":null").
 				replace("\"documentoRelacionado\":[]", "\"documentoRelacionado\":null").
 				replace("\"ventaTercero\":{\"nit\":null,\"nombre\":null},", "\"ventaTercero\":null,").
 				replace("\"tributos\":[{\"descripcion\":null,\"codigo\":null,\"valor\":null}]", "\"tributos\":null").

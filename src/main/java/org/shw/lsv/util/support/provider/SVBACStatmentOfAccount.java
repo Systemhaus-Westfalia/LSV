@@ -81,6 +81,7 @@ import org.shw.lsv.ebanking.bac.sv.util.RequestParamsFactory;
 import org.shw.lsv.ebanking.bac.sv.z_test.estado_de_cuenta.response.CAMT053DeSerializationWithFiles;
 import org.shw.lsv.util.support.IDeclarationDocument;
 import org.shw.lsv.util.support.IDeclarationProvider;
+import org.shw.lsv.util.support.findex.ElectronicInvoice;
 import org.spin.model.MADAppRegistration;
 
 import com.fasterxml.jackson.annotation.JsonInclude;  

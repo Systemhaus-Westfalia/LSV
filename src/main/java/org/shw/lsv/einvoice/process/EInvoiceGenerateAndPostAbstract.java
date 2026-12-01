@@ -35,15 +35,20 @@ public abstract class EInvoiceGenerateAndPostAbstract extends SvrProcess {
 	public static final String AD_CLIENT_ID = "AD_Client_ID";
 	/**	Parameter Name for voided	*/
 	public static final String VOIDED = "voided";
+	/**	Parameter Name for Invoice	*/
+	public static final String C_INVOICE_ID = "C_Invoice_ID";
 	/**	Parameter Value for Client	*/
 	private int clientId;
 	/**	Parameter Value for voided	*/
 	private boolean isvoided;
+	/**	Parameter Value for Invoice	*/
+	private int invoiceId;
 
 	@Override
 	protected void prepare() {
 		clientId = getParameterAsInt(AD_CLIENT_ID);
 		isvoided = getParameterAsBoolean(VOIDED);
+		invoiceId = getParameterAsInt(C_INVOICE_ID);
 	}
 
 	/**	 Getter Parameter Value for Client	*/
@@ -64,6 +69,16 @@ public abstract class EInvoiceGenerateAndPostAbstract extends SvrProcess {
 	/**	 Setter Parameter Value for voided	*/
 	protected void setvoided(boolean isvoided) {
 		this.isvoided = isvoided;
+	}
+
+	/**	 Getter Parameter Value for Invoice	*/
+	protected int getInvoiceId() {
+		return invoiceId;
+	}
+
+	/**	 Setter Parameter Value for Invoice	*/
+	protected void setInvoiceId(int invoiceId) {
+		this.invoiceId = invoiceId;
 	}
 
 	/**	 Getter Parameter Value for Process ID	*/

@@ -1,14 +1,16 @@
 package org.shw.lsv.einvoice.factory;
 
 import java.math.BigDecimal;
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Properties;
 
+import org.adempiere.core.domains.models.X_E_Recipient_Identification;
 import org.apache.commons.lang3.StringUtils;
+import org.compiere.model.MBPartner;
 import org.compiere.model.MClient;
+import org.compiere.model.MDocType;
 import org.compiere.model.MInvoice;
 import org.compiere.model.MInvoiceTax;
 import org.compiere.model.MOrgInfo;
@@ -108,29 +110,20 @@ public class AnulacionFactory extends EDocumentFactory {
 	
 	private JSONObject generateIdentificationInputData() {
 		System.out.println("Factura: start collecting JSON data for Identificacion");
+		codigoGeneracion = createCodigoGeneracion(invoice);
 
-		String prefix = invoice.getC_DocType().getDefiniteSequence().getPrefix();
-		String documentno = invoice.getDocumentNo().replace(prefix,"");
-		documentno = documentno.replace("^","");
-		int position = documentno.indexOf("_");
-		if (position >= 0)
-		documentno = documentno.substring(0,position);
-		
-		Integer invoiceID = invoice.get_ID();
-		Integer clientID = (Integer)client.getAD_Client_ID();
-		codigoGeneracion = StringUtils.leftPad(clientID.toString(), 8, "0") + "-0000-0000-0000-" + StringUtils.leftPad(invoiceID.toString(), 12,"0");
-		
 		JSONObject jsonObjectIdentificacion = new JSONObject();
-		DateFormat timeFormat = new SimpleDateFormat("HH:mm:ss");
-		Calendar cal = Calendar.getInstance();
-		String horEmi = timeFormat.format(cal.getTime());
-		jsonObjectIdentificacion.put(Anulacion.AMBIENTE, client.getE_Enviroment().getValue());
+		String horAnula = gethorEmi();
+		// fecAnula must equal fecEmi of the original DTE being annulled (MH validation code 027)
+		MInvoice invoiceOriginal = (MInvoice)invoice.getReversal();
+		String fecAnula = invoiceOriginal.getDateAcct().toString().substring(0, 10);
+		jsonObjectIdentificacion.put(Anulacion.AMBIENTE, client_getE_Enviroment(client).getValue());
 		jsonObjectIdentificacion.put(Anulacion.CODIGOGENERACION, codigoGeneracion);
-		jsonObjectIdentificacion.put(Anulacion.FECANULA, invoice.getDateAcct().toString().substring(0, 10));
-		jsonObjectIdentificacion.put(Anulacion.HORANULA, horEmi);
-		
+		jsonObjectIdentificacion.put(Anulacion.FECANULA, fecAnula);
+		jsonObjectIdentificacion.put(Anulacion.HORANULA, horAnula);
+
 		System.out.println("Factura: end collecting JSON data for Identificacion");
-		return jsonObjectIdentificacion;	
+		return jsonObjectIdentificacion;
 	}
 	
 	private JSONObject generateEmisorInputData() {
@@ -139,14 +132,14 @@ public class AnulacionFactory extends EDocumentFactory {
 		JSONObject jsonObjectEmisor = new JSONObject();
 		jsonObjectEmisor.put(Anulacion.NIT, orgInfo.getTaxID().replace("-", ""));
 		jsonObjectEmisor.put(Anulacion.NOMBRE, client.getDescription());
-		jsonObjectEmisor.put(Anulacion.TIPOESTABLECIMIENTO, client.getE_PlantType().getValue());
+		jsonObjectEmisor.put(Anulacion.TIPOESTABLECIMIENTO, client_getE_PlantType(client).getValue());
 		jsonObjectEmisor.put(Anulacion.NOMESTABLECIMIENTO, client.getName());						// TODO: korrekte Daten einsetzen
-		//jsonObjectEmisor.put(Anulacion.CODESTABLEMH, "");								// TODO: korrekte Daten einsetzen
-		//jsonObjectEmisor.put(Anulacion.CODESTABLE, client.getE_PlantType().getValue());								// TODO: korrekte Daten einsetzen
-		//jsonObjectEmisor.put(Anulacion.CODPUNTOVENTAMH, "");							// TODO: korrekte Daten einsetzen
-		//jsonObjectEmisor.put(Anulacion.CODPUNTOVENTA, "");							// TODO: korrekte Daten einsetzen
+		jsonObjectEmisor.put(Anulacion.CODESTABLEMH, getCodEstable(invoice));								// TODO: korrekte Daten einsetzen
+		jsonObjectEmisor.put(Anulacion.CODESTABLE, getCodEstable(invoice));								// TODO: korrekte Daten einsetzen
+		jsonObjectEmisor.put(Anulacion.CODPUNTOVENTAMH, getCodPuntoVenta(invoice));							// TODO: korrekte Daten einsetzen
+		jsonObjectEmisor.put(Anulacion.CODPUNTOVENTA, getCodPuntoVenta(invoice));							// TODO: korrekte Daten einsetzen
 		jsonObjectEmisor.put(Anulacion.TELEFONO, client.get_ValueAsString("phone"));
-		jsonObjectEmisor.put(Anulacion.CORREO, client.getEMail());
+		jsonObjectEmisor.put(Anulacion.CORREO, client_getEmail(client));
 
 		System.out.println("Factura: end collecting JSON data for Emisor");
 		return jsonObjectEmisor;	
@@ -157,22 +150,34 @@ public class AnulacionFactory extends EDocumentFactory {
 		System.out.println("Start collecting JSON data for Documento");
 		
 		JSONObject jsonObjectDocumento = new JSONObject();
-		jsonObjectDocumento.put(Anulacion.TIPODTE, invoice.getReversal().getC_DocType().getE_DocType().getValue());			
-		jsonObjectDocumento.put(Anulacion.CODIGOGENERACION, invoice.getReversal().getei_codigoGeneracion());		
-		jsonObjectDocumento.put(Anulacion.SELLORECIBIDO, invoice.getReversal().getei_selloRecibido());			// TODO: korrekte Daten einsetzen
-		jsonObjectDocumento.put(Anulacion.NUMEROCONTROL, invoice.getReversal().getei_numeroControl());			
-		jsonObjectDocumento.put(Anulacion.FECEMI, invoice.getReversal().getDateAcct().toString().substring(0, 10));
+		MInvoice invoiceOriginal = (MInvoice)invoice.getReversal();
+		jsonObjectDocumento.put(Anulacion.TIPODTE, docType_getE_DocType((MDocType)invoiceOriginal.getC_DocType()).getValue());					
+		jsonObjectDocumento.put(Anulacion.CODIGOGENERACION, invoice_ei_codigoGeneracion((MInvoice)invoiceOriginal));		
+		jsonObjectDocumento.put(Anulacion.SELLORECIBIDO, invoice_ei_selloRecibido(invoiceOriginal));			
+		jsonObjectDocumento.put(Anulacion.NUMEROCONTROL, invoice_ei_numeroControl(invoiceOriginal));
+		//String fecEmi = invoiceOriginal.get_ValueAsString("ei_dateReceived");    
+        // Define the formatter matching the input format
+        //DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");        
+        // Parse the string to LocalDateTime
+       //LocalDateTime dateTime = LocalDateTime.parse(fecEmi, inputFormatter);        
+        // Define output format
+       // DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");        
+        // Convert to desired format
+        //String formattedDate = dateTime.format(outputFormatter);	   
+		String fecEmi = invoiceOriginal.getDateAcct().toString().substring(0, 10);
+		jsonObjectDocumento.put(Anulacion.FECEMI, fecEmi);
+		X_E_Recipient_Identification recipient_Identification =  bPartner_getE_Recipient_Identification((MBPartner)invoiceOriginal.getC_BPartner());
 		//jsonObjectDocumento.put(Anulacion.CODIGOGENERACIONR, codigoGeneracion);		
-		jsonObjectDocumento.put(Anulacion.TIPODOCUMENTO, invoice.getReversal().getC_BPartner().getE_Recipient_Identification().getValue());
+		jsonObjectDocumento.put(Anulacion.TIPODOCUMENTO, recipient_Identification.getValue());
 		String numDocumento = invoice.getC_BPartner().getTaxID().replace("-", "");
-		if (!invoice.getC_BPartner().getE_Recipient_Identification().getValue().equals("36"))
+		if (!recipient_Identification.getValue().equals("36"))
 			numDocumento = invoice.getC_BPartner().getDUNS();
 		jsonObjectDocumento.put(Anulacion.NUMDOCUMENTO, numDocumento);			
-		jsonObjectDocumento.put(Anulacion.NOMBRE, invoice.getReversal().getC_BPartner().getName());
-		String phone = invoice.getReversal().getC_BPartner().getPhone().replace("-", "").trim();
+		jsonObjectDocumento.put(Anulacion.NOMBRE, invoiceOriginal.getC_BPartner().getName());
+		String phone = bPartner_getPhone((MBPartner)invoiceOriginal.getC_BPartner()).replace("-", "").trim();
 		phone = phone.length()==8?phone:"";
 		jsonObjectDocumento.put(Anulacion.TELEFONO, phone);
-		jsonObjectDocumento.put(Anulacion.CORREO, invoice.getReversal().getC_BPartner().getEMail());
+		jsonObjectDocumento.put(Anulacion.CORREO, bPartner_getEmail((MBPartner)invoiceOriginal.getC_BPartner()));
 		
 		BigDecimal montoIVA = Env.ZERO;
 		List<MInvoiceTax> invoiceTaxes = new Query(contextProperties , MInvoiceTax.Table_Name , "C_Invoice_ID=?" , trxName)
@@ -198,8 +203,8 @@ public class AnulacionFactory extends EDocumentFactory {
 		jsonObjectMotivo.put(Anulacion.NOMBRERESPONSABLE, client.getDescription());	
 		jsonObjectMotivo.put(Anulacion.TIPDOCRESPONSABLE, "36");	
 		jsonObjectMotivo.put(Anulacion.NUMDOCRESPONSABLE, orgInfo.getTaxID().replace("-", ""));	
-		jsonObjectMotivo.put(Anulacion.NOMBRESOLICITA, invoice.getC_BPartner().getName());		// TODO: korrekte Daten einsetzen
-		jsonObjectMotivo.put(Anulacion.TIPDOCSOLICITA, invoice.getC_BPartner().getE_Recipient_Identification().getValue());		// TODO: korrekte Daten einsetzen
+		jsonObjectMotivo.put(Anulacion.NOMBRESOLICITA, invoice.getC_BPartner().getName());		
+		jsonObjectMotivo.put(Anulacion.TIPDOCSOLICITA, bPartner_getE_Recipient_Identification((MBPartner)invoice.getC_BPartner()).getValue());		// TODO: korrekte Daten einsetzen
 		jsonObjectMotivo.put(Anulacion.NUMDOCSOLICITA, invoice.getC_BPartner().getTaxID().replace("-", ""));		// TODO: korrekte Daten einsetzen
 
 		System.out.println("Finish collecting JSON data for Maotivo");

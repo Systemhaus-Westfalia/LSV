@@ -54,6 +54,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 public class Findex implements IDeclarationProvider {
 	public static final int HTTP_RESPONSE_200_OK = 200;
 	public static final int HTTP_RESPONSE_201_CREATED = 201;
+	public static final int HTTP_RESPONSE_202_Accepted = 202;
 	private final String PROVIDER_HOST =  "providerhost"; // "https://pruebas.findex.la"
 	private final String TOKEN = "token";
 
@@ -149,7 +150,8 @@ public class Findex implements IDeclarationProvider {
 
 		System.out.println("Start post json for " + electronicInvoiceModel.getC_Invoice().getDocumentNo() );
         if(response.getStatus() != HTTP_RESPONSE_201_CREATED
-        		&& response.getStatus() != HTTP_RESPONSE_200_OK) {
+        		&& response.getStatus() != HTTP_RESPONSE_200_OK
+        		&& response.getStatus() != HTTP_RESPONSE_202_Accepted) {
         	System.out.println("reponse: Status " +  response.getStatus() + " For "+ electronicInvoiceModel.getC_Invoice().getDocumentNo() );
         	MInvoice invoice = (MInvoice)electronicInvoiceModel.getC_Invoice();
         	invoice.set_ValueOfColumn("ei_Status_Extern", response.getStatus());

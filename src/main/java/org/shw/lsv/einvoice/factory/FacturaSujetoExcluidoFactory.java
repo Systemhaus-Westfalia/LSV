@@ -1,32 +1,31 @@
 package org.shw.lsv.einvoice.factory;
 
 import java.math.BigDecimal;
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
 import java.util.List;
 import java.util.Properties;
 
 import org.apache.commons.lang3.StringUtils;
 import org.compiere.model.MBPartner;
 import org.compiere.model.MBPartnerLocation;
+import org.compiere.model.MCity;
 import org.compiere.model.MClient;
 import org.compiere.model.MInvoice;
 import org.compiere.model.MInvoiceLine;
 import org.compiere.model.MOrgInfo;
+import org.compiere.model.MPaymentTerm;
 import org.compiere.model.MTax;
 import org.compiere.model.Query;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
-import org.compiere.util.TimeUtil;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.shw.lsv.einvoice.fefcfacturaelectronicav1.Factura;
 import org.shw.lsv.einvoice.fefsefacturasujetoexcluido.CuerpoDocumentoItemFacturaSujetoExcluido;
 import org.shw.lsv.einvoice.fefsefacturasujetoexcluido.EmisorFacturaSujetoExcluido;
 import org.shw.lsv.einvoice.fefsefacturasujetoexcluido.FacturaSujetoExcluido;
 import org.shw.lsv.einvoice.fefsefacturasujetoexcluido.IdentificacionFacturaSujetoExcluido;
+import org.shw.lsv.einvoice.fefsefacturasujetoexcluido.ReceptorFacturaSujetoExcluido;
 import org.shw.lsv.einvoice.fefsefacturasujetoexcluido.ResumenFacturaSujetoExcluido;
-import org.shw.lsv.einvoice.fefsefacturasujetoexcluido.SujetoExcluidoFacturaSujetoExcluido;
 import org.shw.lsv.einvoice.utils.EDocumentFactory;
 import org.shw.lsv.einvoice.utils.EDocumentUtils;
 import org.shw.model.MLCOInvoiceWithholding;
@@ -60,10 +59,10 @@ public class FacturaSujetoExcluidoFactory extends EDocumentFactory {
 		
 
 		System.out.println("Instantiate, fill and verify Sujeto Excluido");
-		SujetoExcluidoFacturaSujetoExcluido sujetoExcluido = facturaSujetoExcluido.getSujetoExcluido();
-		if(sujetoExcluido!=null) {
-			facturaSujetoExcluido.errorMessages.append(facturaSujetoExcluido.fillSujetoExcluido(jsonInputToFactory));
-			result = sujetoExcluido.validateValues();
+		ReceptorFacturaSujetoExcluido receptor = facturaSujetoExcluido.getReceptor();
+		if(receptor!=null) {
+			facturaSujetoExcluido.errorMessages.append(facturaSujetoExcluido.fillReceptor(jsonInputToFactory));
+			result = receptor.validateValues();
 			if(! result.equals(EDocumentUtils.VALIDATION_RESULT_OK)) {
 				facturaSujetoExcluido.errorMessages.append(result);
 			}
@@ -204,7 +203,8 @@ public class FacturaSujetoExcluidoFactory extends EDocumentFactory {
 		jsonInputToFactory = new JSONObject();
 
 		jsonInputToFactory.put(FacturaSujetoExcluido.IDENTIFICACION, generateIdentificationInputData());
-		jsonInputToFactory.put(FacturaSujetoExcluido.SUJETOEXCLUIDO, generateSujetoExcluidoInputData());
+		//jsonInputToFactory.put(FacturaSujetoExcluido.SUJETOEXCLUIDO, generateReceptorInputData());
+		jsonInputToFactory.put(FacturaSujetoExcluido.RECEPTOR, generateReceptorInputData());
 		jsonInputToFactory.put(FacturaSujetoExcluido.EMISOR, generateEmisorInputData());
 		jsonInputToFactory.put(FacturaSujetoExcluido.RESUMEN, generateResumenInputData());
 		jsonInputToFactory.put(FacturaSujetoExcluido.CUERPODOCUMENTO, generateCuerpoDocumentoInputData());
@@ -217,17 +217,14 @@ public class FacturaSujetoExcluidoFactory extends EDocumentFactory {
 	
 	private JSONObject generateIdentificationInputData() {
 		System.out.println("Factura: start collecting JSON data for Identificacion");
+
+		
 		String numeroControl = createNumeroControl(invoice, client);
 		String codigoGeneracion = createCodigoGeneracion(invoice);
-	
 		JSONObject jsonObjectIdentificacion = new JSONObject();
 		Boolean isContigencia = false;
-		if (TimeUtil.getDaysBetween(invoice.getDateAcct(), TimeUtil.getDay(0))>=2) {
-			isContigencia = true;
-		}
-		DateFormat timeFormat = new SimpleDateFormat("HH:mm:ss");
-		Calendar cal = Calendar.getInstance();
-		String horEmi = timeFormat.format(cal.getTime());
+		
+		String horEmi = gethorEmi();
 		int tipoModelo = isContigencia?FacturaSujetoExcluido.TIPOMODELO_CONTIGENCIA:FacturaSujetoExcluido.TIPOMODELO_NOCONTIGENCIA;
 		int tipoOperacion = isContigencia?FacturaSujetoExcluido.TIPOOPERACION_CONTIGENCIA:FacturaSujetoExcluido.TIPOOPERACION_NOCONTIGENCIA;
 		jsonObjectIdentificacion.put(FacturaSujetoExcluido.NUMEROCONTROL, numeroControl);
@@ -237,12 +234,12 @@ public class FacturaSujetoExcluidoFactory extends EDocumentFactory {
 		jsonObjectIdentificacion.put(FacturaSujetoExcluido.FECEMI, invoice.getDateAcct().toString().substring(0, 10));
 		jsonObjectIdentificacion.put(FacturaSujetoExcluido.HOREMI, horEmi);
 		jsonObjectIdentificacion.put(FacturaSujetoExcluido.TIPOMONEDA, "USD");
-		jsonObjectIdentificacion.put(FacturaSujetoExcluido.AMBIENTE, client.getE_Enviroment().getValue());
+		jsonObjectIdentificacion.put(FacturaSujetoExcluido.AMBIENTE, client_getE_Enviroment(client).getValue());
 		
-		if (isContigencia) {
+		/*if (isContigencia) {
 			jsonObjectIdentificacion.put(FacturaSujetoExcluido.MOTIVOCONTIN, "Contigencia por fecha de facturaNoSujeto");
 			jsonObjectIdentificacion.put(FacturaSujetoExcluido.TIPOCONTINGENCIA, 5);
-		}
+		}*/
 		
 		System.out.println("Factura: end collecting JSON data for Identificacion");
 		return jsonObjectIdentificacion;
@@ -256,45 +253,42 @@ public class FacturaSujetoExcluidoFactory extends EDocumentFactory {
 		jsonObjectEmisor.put(FacturaSujetoExcluido.NIT, orgInfo.getTaxID().replace("-", ""));
 		jsonObjectEmisor.put(FacturaSujetoExcluido.NRC, StringUtils.leftPad(orgInfo.getDUNS().trim().replace("-", ""), 7));
 		jsonObjectEmisor.put(FacturaSujetoExcluido.NOMBRE, client.getName());
-		jsonObjectEmisor.put(FacturaSujetoExcluido.CODACTIVIDAD, client.getE_Activity().getValue());
-		jsonObjectEmisor.put(FacturaSujetoExcluido.DESCACTIVIDAD, client.getE_Activity().getName());
+		jsonObjectEmisor.put(FacturaSujetoExcluido.CODACTIVIDAD, client_getE_Activity(client).getValue());
+		jsonObjectEmisor.put(FacturaSujetoExcluido.DESCACTIVIDAD, client_getE_Activity(client).getName());
 
 		JSONObject jsonDireccion = new JSONObject();
-		jsonDireccion.put(FacturaSujetoExcluido.DEPARTAMENTO, orgInfo.getC_Location().getC_City().getC_Region().getValue());
-		jsonDireccion.put(FacturaSujetoExcluido.MUNICIPIO, orgInfo.getC_Location().getC_City().getValue());
+		jsonDireccion.put(FacturaSujetoExcluido.DEPARTAMENTO, city_getRegionValue((MCity)orgInfo.getC_Location().getC_City()));
+		jsonDireccion.put(Factura.DISTRITO,     city_getValue((MCity)orgInfo.getC_Location().getC_City()));
+		jsonDireccion.put(Factura.MUNICIPIO,     city_getMunicipioValue((MCity)orgInfo.getC_Location().getC_City()));
 		jsonDireccion.put(FacturaSujetoExcluido.COMPLEMENTO, orgInfo.getC_Location().getAddress1());
 		jsonObjectEmisor.put(FacturaSujetoExcluido.DIRECCION, jsonDireccion);
 		
 		jsonObjectEmisor.put(FacturaSujetoExcluido.TELEFONO, client.get_ValueAsString("phone"));
-		jsonObjectEmisor.put(FacturaSujetoExcluido.CORREO, client.getEMail());
-		jsonObjectEmisor.put(FacturaSujetoExcluido.CODESTABLEMH, "");								
-		jsonObjectEmisor.put(FacturaSujetoExcluido.CODESTABLE, client.getE_PlantType().getValue());								
-		jsonObjectEmisor.put(FacturaSujetoExcluido.CODPUNTOVENTAMH, "");							
-		jsonObjectEmisor.put(FacturaSujetoExcluido.CODPUNTOVENTA, "");							
-		jsonObjectEmisor.put(FacturaSujetoExcluido.TELEFONO, client.get_ValueAsString("phone"));
-		jsonObjectEmisor.put(FacturaSujetoExcluido.CORREO, client.getEMail());
+		jsonObjectEmisor.put(FacturaSujetoExcluido.CORREO, client_getEmail(client));
+		jsonObjectEmisor.put(FacturaSujetoExcluido.CODESTABLE, getCodEstable(invoice));
+		jsonObjectEmisor.put(FacturaSujetoExcluido.CODPUNTOVENTA, JSONObject.NULL);
 
 
 		System.out.println("Factura: end collecting JSON data for Emisor");
 		return jsonObjectEmisor;
 		
 	}
-	private JSONObject generateSujetoExcluidoInputData() {
+	private JSONObject generateReceptorInputData() {
 		System.out.println("Factura: start collecting JSON data for Sujeto Excluido");
 
 		MBPartner partner = (MBPartner)invoice.getC_BPartner();
-		if (partner.getE_Recipient_Identification_ID() <= 0) {
+		if ( bPartner_getE_Recipient_Identification(partner).getE_Recipient_Identification_ID() <= 0) {
 			String errorMessage = "Socio de Negocio " + partner.getName() + ": Falta configuracion para Facturacion Electronica"; 
 			facturaSujetoExcluido.errorMessages.append(errorMessage);
 			System.out.println(errorMessage);
 		}
 		
-		JSONObject jsonObjectSujetoExcluido = new JSONObject();
+		JSONObject jsonObjectReceptor = new JSONObject();
 		
-		jsonObjectSujetoExcluido.put(FacturaSujetoExcluido.TIPODOCUMENTO, partner.getE_Recipient_Identification().getValue());
+		jsonObjectReceptor.put(FacturaSujetoExcluido.TIPODOCUMENTO, bPartner_getE_Recipient_Identification(partner).getValue());
 		if (partner.getTaxID() != null) {
-			jsonObjectSujetoExcluido.put(FacturaSujetoExcluido.NUMDOCUMENTO, partner.getTaxID().replace("-", ""));
-			jsonObjectSujetoExcluido.put(FacturaSujetoExcluido.NOMBRE, partner.getName());			
+			jsonObjectReceptor.put(FacturaSujetoExcluido.NUMDOCUMENTO, partner.getTaxID().replace("-", ""));
+			jsonObjectReceptor.put(FacturaSujetoExcluido.NOMBRE, partner.getName());			
 		}
 		else {
 			String errorMessage = "Socio de Negocio " + partner.getName() + ": Falta NIT"; 
@@ -302,25 +296,29 @@ public class FacturaSujetoExcluidoFactory extends EDocumentFactory {
 			System.out.println(errorMessage);
 		}
 		
-		if (partner.getE_Activity_ID()>0) {
-			jsonObjectSujetoExcluido.put(FacturaSujetoExcluido.CODACTIVIDAD, partner.getE_Activity().getValue());
-			jsonObjectSujetoExcluido.put(FacturaSujetoExcluido.DESCACTIVIDAD, partner.getE_Activity().getName());
+		if (bPartner_getE_Activity(partner).getE_Activity_ID()>0) {
+			jsonObjectReceptor.put(FacturaSujetoExcluido.CODACTIVIDAD, bPartner_getE_Activity(partner).getValue());
+			jsonObjectReceptor.put(FacturaSujetoExcluido.DESCACTIVIDAD, bPartner_getE_Activity(partner).getName());
 		} else  {
-			jsonObjectSujetoExcluido.put(FacturaSujetoExcluido.CODACTIVIDAD, "");
-			jsonObjectSujetoExcluido.put(FacturaSujetoExcluido.DESCACTIVIDAD, "");
+			jsonObjectReceptor.put(FacturaSujetoExcluido.CODACTIVIDAD, "");
+			jsonObjectReceptor.put(FacturaSujetoExcluido.DESCACTIVIDAD, "");
 		}
 
 		JSONObject jsonDireccion = new JSONObject();
 		String departamento = "";
 		String municipio = "";
 		String complemento = "";
+		String distrito = "";
 		for (MBPartnerLocation partnerLocation : MBPartnerLocation.getForBPartner(contextProperties, partner.getC_BPartner_ID(), trxName)){
 			if (partnerLocation.isBillTo()) {
-				departamento = partnerLocation.getC_Location().getC_City().getC_Region().getValue();
-				municipio =  partnerLocation.getC_Location().getC_City().getValue();
+				departamento =  city_getRegionValue((MCity)partnerLocation.getC_Location().getC_City());				
+				distrito =  city_getValue((MCity)partnerLocation.getC_Location().getC_City());
+				municipio = city_getMunicipioValue((MCity)partnerLocation.getC_Location().getC_City());
+
 				complemento = (partnerLocation.getC_Location().getAddress1() + " " + partnerLocation.getC_Location().getAddress2());
 				jsonDireccion.put(FacturaSujetoExcluido.DEPARTAMENTO, departamento);
 				jsonDireccion.put(FacturaSujetoExcluido.MUNICIPIO, municipio);
+				jsonDireccion.put(FacturaSujetoExcluido.DISTRITO, distrito);
 				jsonDireccion.put(FacturaSujetoExcluido.COMPLEMENTO, complemento.replace("null", ""));
 				break;
 			}
@@ -330,50 +328,49 @@ public class FacturaSujetoExcluidoFactory extends EDocumentFactory {
 		if (departamento == null) {
 			jsonDireccion.put(FacturaSujetoExcluido.DEPARTAMENTO, departamento);
 			jsonDireccion.put(FacturaSujetoExcluido.MUNICIPIO, municipio);
+			jsonDireccion.put(FacturaSujetoExcluido.DISTRITO, "");
 			jsonDireccion.put(FacturaSujetoExcluido.COMPLEMENTO, complemento);
 		}		
-		jsonObjectSujetoExcluido.put(FacturaSujetoExcluido.DIRECCION, jsonDireccion);
-		String phone = partner.get_ValueAsString("phone");
-		jsonObjectSujetoExcluido.put(FacturaSujetoExcluido.TELEFONO, phone.replace("-", ""));
-		jsonObjectSujetoExcluido.put(FacturaSujetoExcluido.CORREO, partner.get_ValueAsString("EMail"));		
+		jsonObjectReceptor.put(FacturaSujetoExcluido.DIRECCION, jsonDireccion);
+		String phone = partner.get_ValueAsString("phone").replace("-", "");
+		jsonObjectReceptor.put(FacturaSujetoExcluido.TELEFONO, phone.length()>=8 ? phone : JSONObject.NULL);
+		String correo = partner.get_ValueAsString("EMail");
+		jsonObjectReceptor.put(FacturaSujetoExcluido.CORREO, correo.length()>=6 ? correo : JSONObject.NULL);		
 
 		System.out.println("Factura: end collecting JSON data for Receptor");
-		return jsonObjectSujetoExcluido;
+		return jsonObjectReceptor;
 		
 	}
 	
 	private JSONObject generateResumenInputData() {
 		System.out.println("Factura Sujeto Excluido: start collecting JSON data for Resumen");
-		BigDecimal 			totalDescu 	= Env.ZERO;
-		BigDecimal 			ivaRete1	= Env.ZERO;
-		BigDecimal 			reteRenta 	= Env.ZERO;
-		BigDecimal 			totalCompra	= invoice.getGrandTotal();
-		BigDecimal			descu		= Env.ZERO;
-		BigDecimal			subTotal	= invoice.getGrandTotal();
+		BigDecimal totalDescu = Env.ZERO;
+		BigDecimal reteRenta  = Env.ZERO;
+		BigDecimal descu      = Env.ZERO;
 
-		String totalLetras=Msg.getAmtInWords(client.getLanguage(), invoice.getGrandTotal().setScale(2).toString());
+		// subTotal = sum of line net amounts (no IVA on FSEE)
+		BigDecimal subTotal = Env.ZERO;
+		for (MInvoiceLine line : invoice.getLines())
+			subTotal = subTotal.add(line.getLineNetAmt());
 
-		
-				
-		JSONObject jsonObjectResumen = new JSONObject();
-		
+		BigDecimal totalCompra = subTotal.subtract(totalDescu);
 
 		JSONArray jsonTributosArray = new JSONArray();
-		List<MLCOInvoiceWithholding> invoiceWithholdings = new Query(contextProperties, MLCOInvoiceWithholding.Table_Name, 
+		List<MLCOInvoiceWithholding> invoiceWithholdings = new Query(contextProperties, MLCOInvoiceWithholding.Table_Name,
 				"C_Invoice_ID=?", trxName)
 				.setParameters(invoice.getC_Invoice_ID())
 				.list();
-		for (MLCOInvoiceWithholding invoiceWithholding:invoiceWithholdings) {
+		for (MLCOInvoiceWithholding invoiceWithholding : invoiceWithholdings)
 			reteRenta = reteRenta.add(invoiceWithholding.getTaxAmt());
-			subTotal = totalCompra.add(invoiceWithholding.getTaxAmt());
-		}
-		// (!jsonTributosArray.isEmpty())
+
+		BigDecimal totalPagar = totalCompra.subtract(reteRenta);
+		String totalLetras = Msg.getAmtInWords(client.getLanguage(), totalPagar.setScale(2).toString());
+
+		JSONObject jsonObjectResumen = new JSONObject();
 		jsonObjectResumen.put(FacturaSujetoExcluido.TRIBUTOS, jsonTributosArray);
-		
-		
-		jsonObjectResumen.put(FacturaSujetoExcluido.IVARETE1, ivaRete1);
-		jsonObjectResumen.put(FacturaSujetoExcluido.MONTOTOTALOPERACION, invoice.getGrandTotal());
-		jsonObjectResumen.put(FacturaSujetoExcluido.TOTALPAGAR, invoice.getGrandTotal());
+
+		jsonObjectResumen.put(FacturaSujetoExcluido.MONTOTOTALOPERACION, totalCompra);
+		jsonObjectResumen.put(FacturaSujetoExcluido.TOTALPAGAR, totalPagar);
 		jsonObjectResumen.put(FacturaSujetoExcluido.TOTALLETRAS, totalLetras);
 		int condicionOperacion = 
 		invoice.getC_PaymentTerm().getNetDays() == 0? FacturaSujetoExcluido.CONDICIONOPERACION_AL_CONTADO:
@@ -382,17 +379,17 @@ public class FacturaSujetoExcluidoFactory extends EDocumentFactory {
 		jsonObjectResumen.put(FacturaSujetoExcluido.TOTALDESCU, totalDescu);
 		jsonObjectResumen.put(FacturaSujetoExcluido.DESCU, descu);
 		jsonObjectResumen.put(FacturaSujetoExcluido.RETERENTA, reteRenta);
-		jsonObjectResumen.put(FacturaSujetoExcluido.TOTALCOMPRA, subTotal);
+		jsonObjectResumen.put(FacturaSujetoExcluido.TOTALCOMPRA, totalCompra);
 		jsonObjectResumen.put(FacturaSujetoExcluido.SUBTOTAL, subTotal);
-		String observaciones = invoice.getDescription()==null? "": invoice.getDescription();
-		jsonObjectResumen.put(FacturaSujetoExcluido.OBSERVACIONES, observaciones);
+		String observacionesRaw = invoice.getDescription();
+		jsonObjectResumen.put(FacturaSujetoExcluido.OBSERVACIONES, (observacionesRaw!=null && observacionesRaw.length()>0) ? observacionesRaw : JSONObject.NULL);
 
 		JSONArray jsonArrayPagos = new JSONArray();
 			JSONObject jsonPago = new JSONObject();
 			jsonPago.put(FacturaSujetoExcluido.CODIGO, "05");
 			jsonPago.put(FacturaSujetoExcluido.MONTOPAGO, invoice.getGrandTotal());
 			jsonPago.put(FacturaSujetoExcluido.REFERENCIA, "Transferencia_ Deposito Bancario");
-			jsonPago.put(FacturaSujetoExcluido.PLAZO, invoice.getC_PaymentTerm().getE_TimeSpan().getValue());
+			jsonPago.put(FacturaSujetoExcluido.PLAZO, paymentterm_getE_TimeSpan((MPaymentTerm)invoice.getC_PaymentTerm()).getValue());
 			jsonPago.put(FacturaSujetoExcluido.PERIODO, invoice.getC_PaymentTerm().getNetDays());
 		jsonArrayPagos.put(jsonPago);
 		
@@ -420,13 +417,12 @@ public class FacturaSujetoExcluidoFactory extends EDocumentFactory {
 					invoiceLine.getC_Charge().getC_ChargeType().getValue():invoiceLine.getM_Product().getValue();
 			String name = invoiceLine.getC_Charge_ID() >0? invoiceLine.getC_Charge().getName():invoiceLine.getM_Product().getName();
 			BigDecimal precioUnitario = invoiceLine.getPriceActual();
-			BigDecimal compra = invoiceLine.getLineTotalAmt();
-			MTax tax = null;
+			BigDecimal compra = invoiceLine.getLineNetAmt();
 			
 			
 			JSONObject jsonCuerpoDocumentoItem = new JSONObject();
 			jsonCuerpoDocumentoItem.put(FacturaSujetoExcluido.NUMITEM, i);
-			jsonCuerpoDocumentoItem.put(FacturaSujetoExcluido.TIPOITEM, 2);
+			jsonCuerpoDocumentoItem.put(FacturaSujetoExcluido.TIPOITEM, FacturaSujetoExcluido.TIPOITEM_SERVICIO);
 			jsonCuerpoDocumentoItem.put(FacturaSujetoExcluido.CANTIDAD, qtyInvoiced);
 			jsonCuerpoDocumentoItem.put(FacturaSujetoExcluido.CODIGO, productvalue);
 			jsonCuerpoDocumentoItem.put(FacturaSujetoExcluido.UNIMEDIDA, 59);

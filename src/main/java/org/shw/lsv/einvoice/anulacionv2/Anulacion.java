@@ -109,10 +109,10 @@ public class Anulacion extends EDocument {
 		try {emisor.setNombre(emisorJson.getString(NOMBRE));} 							catch (Exception e) {errorMessages.append(ERROR_ANULACION_EMISOR + e);}
 		try {emisor.setTipoEstablecimiento(emisorJson.getString(TIPOESTABLECIMIENTO));}	catch (Exception e) {errorMessages.append(ERROR_ANULACION_EMISOR + e);}
 		try {emisor.setNomEstablecimiento(emisorJson.getString(NOMESTABLECIMIENTO));} 	catch (Exception e) {errorMessages.append(ERROR_ANULACION_EMISOR + e);}
-//		try {emisor.setCodEstableMH(emisorJson.getString(CODESTABLEMH));} 				catch (Exception e) {errorMessages.append(ERROR_ANULACION_EMISOR + e);}
-//		try {emisor.setCodEstable(emisorJson.getString(CODESTABLE));} 					catch (Exception e) {errorMessages.append(ERROR_ANULACION_EMISOR + e);}
-//		try {emisor.setCodPuntoVentaMH(emisorJson.getString(CODPUNTOVENTAMH));} 		catch (Exception e) {errorMessages.append(ERROR_ANULACION_EMISOR + e);}
-//		try {emisor.setCodPuntoVenta(emisorJson.getString(CODPUNTOVENTA));} 			catch (Exception e) {errorMessages.append(ERROR_ANULACION_EMISOR + e);}
+		try {emisor.setCodEstableMH(emisorJson.getString(CODESTABLEMH));} 				catch (Exception e) {errorMessages.append(ERROR_ANULACION_EMISOR + e);}
+		try {emisor.setCodEstable(emisorJson.getString(CODESTABLE));} 					catch (Exception e) {errorMessages.append(ERROR_ANULACION_EMISOR + e);}
+		try {emisor.setCodPuntoVentaMH(emisorJson.getString(CODPUNTOVENTAMH));} 		catch (Exception e) {errorMessages.append(ERROR_ANULACION_EMISOR + e);}
+		try {emisor.setCodPuntoVenta(emisorJson.getString(CODPUNTOVENTA));} 			catch (Exception e) {errorMessages.append(ERROR_ANULACION_EMISOR + e);}
 		try {emisor.setTelefono(emisorJson.getString(TELEFONO));} 						catch (Exception e) {errorMessages.append(ERROR_ANULACION_EMISOR + e);}
 		try {emisor.setCorreo(emisorJson.getString(CORREO));} 							catch (Exception e) {errorMessages.append(ERROR_ANULACION_EMISOR + e);}
 
