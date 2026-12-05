@@ -38,6 +38,7 @@ import org.spin.model.MADAppRegistration;
  */
 public class EInvoiceGenerateAndPost extends EInvoiceGenerateAndPostAbstract implements IGenerateAndPost
 {
+	public String processInfo = "";
 	//public static final String APPLICATION_TYPE = "LSV";
 	@Override
 	protected void prepare()
@@ -50,11 +51,17 @@ public class EInvoiceGenerateAndPost extends EInvoiceGenerateAndPostAbstract imp
 	{
 		StringBuffer result = new StringBuffer();
 		System.out.println("\n" + "******************************************************");
+
+		System.out.println("Process EInvoiceGenerateAndPost Start with Pinstance ID: " + getAD_PInstance_ID() + " - " 
+				+ new java.util.Date());
 		System.out.println("\n" + "Start ProcessInvoices");
 		result.append(processInvoices());
 		System.out.println("\n" + "******************************************************");
 		System.out.println("\n" + "Start ProcessVoided");
 		result.append(processVoided());
+		System.out.println("Process EInvoiceGenerateAndPost End with Pinstance ID: " + getAD_PInstance_ID() + " - " 
+				+ new java.util.Date());
+				
 		return result.toString();
 	}
 	
@@ -71,7 +78,9 @@ public class EInvoiceGenerateAndPost extends EInvoiceGenerateAndPostAbstract imp
 
 		startdate = (Timestamp)(client.get_Value("ei_Startdate"));
 		System.out.println("\n" + "******************************************************");
-		System.out.println("Process EInvoiceGenerateAndPost Voided: started with Client '" + client.getName() + "', ID: " + Env.getAD_Client_ID(getCtx()));
+		System.out.println("Process EInvoiceGenerateAndPost: ProcessVoided started with Client '" + client.getName() + "', ID: " + Env.getAD_Client_ID(getCtx()) + " - " 
+				+ new java.util.Date());
+		
 		registration = new Query(getCtx(), MADAppRegistration.Table_Name, "EXISTS(SELECT 1 FROM AD_AppSupport s "
 				+ "WHERE s.AD_AppSupport_ID = AD_AppRegistration.AD_AppSupport_ID "
 				+ "AND s.ApplicationType = ?"
@@ -101,7 +110,7 @@ public class EInvoiceGenerateAndPost extends EInvoiceGenerateAndPostAbstract imp
 			noCompletados = length;
 			if(length==0) {
 				System.out.println("****************** Process EInvoiceGenerateAndPost Voided: There is no invoice to process!!!");
-				System.out.println("Process EInvoiceGenerateAndPost Voided: finished" + "\n");
+				System.out.println("Process EInvoiceGenerateAndPost Voided: finished for Pinstance_ID: " + getAD_PInstance_ID() + "-" +  new java.util.Date() + "\n");
 				return " No hay Documentos anulados pendientes";
 			}
 
@@ -151,7 +160,8 @@ public class EInvoiceGenerateAndPost extends EInvoiceGenerateAndPostAbstract imp
 	                        dbTransaction.close();
 	                    }
 					}
-					System.out.println("Publish document successful"); 
+					System.out.println("Process EInvoiceGenerateAndPost Voided: finished for Pinstance_ID: " + getAD_PInstance_ID() + "-" +  new java.util.Date() + "\n");
+
 				});
 		}
 		catch (Exception e) {
@@ -179,7 +189,11 @@ public class EInvoiceGenerateAndPost extends EInvoiceGenerateAndPostAbstract imp
 
 		startdate = (Timestamp)(client.get_Value("ei_Startdate"));
 		System.out.println("\n" + "******************************************************");
-		System.out.println("Process EInvoiceGenerateAndPost: started with Client '" + client.getName() + "', ID: " + Env.getAD_Client_ID(getCtx()));
+		System.out.println("Process EInvoiceGenerateAndPost Process Invoices: started with Client '" + client.getName() + "', ID: " + Env.getAD_Client_ID(getCtx()) 
+		+ " Pinstance_ID" + getAD_PInstance_ID()
+		+ " - " 
+		+ new java.util.Date());
+		
 		registration = new Query(getCtx(), MADAppRegistration.Table_Name, "EXISTS(SELECT 1 FROM AD_AppSupport s "
 				+ "WHERE s.AD_AppSupport_ID = AD_AppRegistration.AD_AppSupport_ID "
 				+ "AND s.ApplicationType = ?"
@@ -213,7 +227,11 @@ public class EInvoiceGenerateAndPost extends EInvoiceGenerateAndPostAbstract imp
 			noCompletados = length;
 			if(length==0) {
 				System.out.println("****************** Process EInvoiceGenerateAndPost: There is no invoice to process!!!");
-				System.out.println("Process EInvoiceGenerateAndPost: finished" + "\n");
+				System.out.println("Process EInvoiceGenerateAndPost Process Invoices: finished for Pinstance_ID: " 
+						+ getAD_PInstance_ID() + 
+						"- "
+						+ new java.util.Date()						
+						+ "\n");
 				return "No hay documentos completados pendientes ";
 			}
 
@@ -263,13 +281,13 @@ public class EInvoiceGenerateAndPost extends EInvoiceGenerateAndPostAbstract imp
 	                        dbTransaction.close();
 	                    }
 					}
-					System.out.println("Publish document successful"); 
+					System.out.println("Publish document successful Process Invoices for Pinstance_ID: " + getAD_PInstance_ID() + "-" + new java.util.Date()); 
 				});
 		}
 		catch (Exception e) {
 			System.out.println("Process EInvoiceGenerateAndPost: error " + e);
 		}
-		System.out.println("Process EInvoiceGenerateAndPost: finished");
+		System.out.println("Process EInvoiceGenerateAndPost Process Invoices: finished for Pinstance_ID: " + getAD_PInstance_ID());
 		System.out.println("******************************************************" + "\n");		
 		return "Documentos completados: " + noCompletados ;
 	
